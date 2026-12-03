@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Beerpong-turnering</title>
+<meta name="theme-color" content="#2a0f28">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍺</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<style>
+  :root{
+    --bg:#22091f; --bg2:#2f1230; --card:#3a1838; --card2:#45203f; --line:#5a2d55;
+    --txt:#fbeefc; --mut:#c7a6c4; --pink:#f3b2f8; --pink2:#e58bec; --red:#ff5a5f; --ok:#7be3a8;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{padding:env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom))}
+  a{color:var(--pink)}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+  input{font:inherit}
+  .wrap{max-width:980px;margin:0 auto;padding:16px}
+  header.top{display:flex;align-items:center;gap:10px;margin:4px 0 16px}
+  header.top h1{font-size:22px;margin:0;line-height:1.15}
+  header.top .sub{color:var(--mut);font-size:13px}
+  .cups{font-size:26px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 10px;color:var(--pink)}
+  .row{display:flex;gap:8px;align-items:center}
+  .grow{flex:1;min-width:0}
+  .txt{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);padding:11px 12px;border-radius:10px;outline:none}
+  .txt:focus{border-color:var(--pink)}
+  .btn{background:var(--pink);color:#2a0f28;font-weight:700;padding:11px 16px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--pink);border:1px solid var(--line);font-weight:600}
+  .btn.small{padding:7px 11px;font-size:14px}
+  .btn.danger{background:transparent;color:var(--red);border:1px solid #6b2a3a;font-weight:600}
+  .seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+  .seg button{flex:1;background:transparent;color:var(--mut);padding:7px 8px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600;font-size:14px}
+  .seg button.on{background:var(--card2);color:var(--txt);box-shadow:inset 0 0 0 1px var(--pink)}
+  .logo{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:7px;height:24px;padding:0 6px;flex:none}
+  .logo img{display:block}
+  .logo.helle img{height:13px}
+  .logo.capacit{padding:0 3px}
+  .logo.capacit img{height:20px}
+  .plist{list-style:none;margin:10px 0 0;padding:0}
+  .plist li{display:flex;align-items:center;gap:10px;padding:7px 4px;border-top:1px solid var(--line)}
+  .plist li:first-child{border-top:0}
+  .plist .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .plist .x{background:transparent;color:var(--mut);font-size:20px;padding:0 6px;line-height:1}
+  .plist .logo{cursor:pointer}
+  .hint{color:var(--mut);font-size:13px;margin:6px 0 0}
+  .chk{display:flex;align-items:center;gap:8px;margin:12px 0;color:var(--txt)}
+  .chk input{width:20px;height:20px;accent-color:var(--pink)}
+  .stat{display:flex;gap:14px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin-top:10px}
+  .stat b{color:var(--txt)}
+  .mylist{list-style:none;margin:0;padding:0}
+  .mylist li{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line);gap:10px}
+  .mylist li:first-child{border-top:0}
+  .mylist a{text-decoration:none;font-weight:600}
+  .mylist small{color:var(--mut)}
+
+  /* turnering */
+  .live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#777}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 0 rgba(123,227,168,.6);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(123,227,168,.6)}70%{box-shadow:0 0 0 8px rgba(123,227,168,0)}100%{box-shadow:0 0 0 0 rgba(123,227,168,0)}}
+  .admin-tag{background:var(--pink);color:#2a0f28;font-size:11px;font-weight:800;padding:2px 7px;border-radius:99px;letter-spacing:.03em}
+  .champ{text-align:center;background:linear-gradient(160deg,#5b2457,#3a1838);border-color:var(--pink)}
+  .champ .trophy{font-size:46px;line-height:1}
+  .champ .who{font-size:26px;font-weight:800;margin:6px 0;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+  .podium{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+  .podium span{display:inline-flex;align-items:center;gap:6px}
+  .firm{display:flex;align-items:center;justify-content:center;gap:12px;font-weight:700}
+  .firm .score{font-size:22px;color:var(--pink)}
+  .next{display:grid;gap:10px}
+  .nm-match{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px}
+  .nm-match .lbl{font-size:12px;color:var(--mut);margin-bottom:6px}
+  .nm-match .vs{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}
+  .nm-match .vs .mid{align-self:center;color:var(--mut);font-weight:700;font-size:13px}
+  .pick{background:var(--card2);color:var(--txt);border:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;min-height:74px;justify-content:center;text-align:center;word-break:break-word}
+  .pick:active{background:var(--pink);color:#2a0f28}
+  .pick.static{cursor:default}
+  .empty{color:var(--mut);font-size:14px}
+
+  .bracket-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px;margin:0 -14px;padding-left:14px;padding-right:14px}
+  .bracket{display:flex;gap:14px;min-width:min-content}
+  .col{display:flex;flex-direction:column;width:200px;flex:none}
+  .col h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--pink);margin:0 0 8px;text-align:center}
+  .col .ms{flex:1;display:flex;flex-direction:column;justify-content:space-around;gap:10px}
+  .m{background:var(--bg2);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .m.playable{border-color:var(--pink2)}
+  .m.bye{opacity:.7}
+  .s{display:flex;align-items:center;gap:7px;padding:7px 8px;min-height:38px;font-size:14px;width:100%;background:transparent;color:var(--txt);text-align:left;border-radius:0}
+  .s + .s{border-top:1px solid var(--line)}
+  .s .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .s.win{background:rgba(243,178,248,.16);font-weight:800}
+  .s.win .n::after{content:" ✓";color:var(--pink)}
+  .s.lose{color:var(--mut)}
+  .s.lose .n{text-decoration:line-through}
+  .s.tbd .n,.s.byeslot .n{color:var(--mut);font-style:italic}
+  button.s:hover{background:rgba(243,178,248,.08)}
+  .bronze-col{border-left:1px dashed var(--line);padding-left:14px}
+
+  .share{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .qr{background:#fff;border-radius:10px;padding:8px;line-height:0}
+  .qr img{width:150px;height:150px;image-rendering:pixelated}
+  .btns{display:flex;flex-direction:column;gap:8px;flex:1;min-width:200px}
+  .code{font-family:ui-monospace,Menlo,monospace;font-size:20px;letter-spacing:.15em;color:var(--pink);font-weight:800}
+
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#2a0f28;padding:10px 16px;border-radius:99px;font-weight:700;box-shadow:0 6px 30px rgba(0,0,0,.4);z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.on{opacity:1}
+  .center{text-align:center;color:var(--mut);padding:40px 0}
+
+  @media (min-width:900px){ .col{width:220px} }
+  body.tv .wrap{max-width:none}
+  body.tv .col{width:260px}
+  body.tv .s{font-size:17px;min-height:46px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="center">Indlæser …</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const SUPA_URL = 'https://jmkicrzqmzbetzzjoqtd.supabase.co';
+const SUPA_KEY = 'sb_publishable_Yajk8wbnfRaXD62am-P4Lw_0URMJke3';
+const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+
+const FIRMAER = {
+  helle:   { navn:'Helle',   img:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAArBAMAAABBUFG4AAAAGFBMVEUIAQgyETQxEDMyEDNXAFf4tPvurPYMAF/uYZCvAAAACHRSTlMD+qFgAvcRA2JGWqcAAAPlSURBVHjafZbPjhtFEMZ//Qd2LBR7xuEQkLK2k0tuGTtHVqiReAXufgQfeAwOeQ4egPMIViIHDiMuIEHsSQABQrY7SNHOZtvTHHrGM7s7Sx9Gmu76qrqqv/6qARDJlN4hkymgkvs9a+oRCiDhXXXoA0/LyxJD6Z88KW6uxWUkQFcj2Pdh1RAmP10m4O2tTY1AgvNA2gf+FLCXsjcjD8gGaHoMMiDGc9fQgAXyvsW04H+H7I/ZjuA1vjltUhASzi2IXqAFVqR94AwQCqoByIs+sADxXTUo4fb+ByWVRKsm9168w961q1jiAA6uv5aNi17fsUTfdRROAYcmfl8tZeBIfBcPQAGHm5FDrjV9PuwumA44Nh7A3cjFAUJLTAr80GaoXdZJOD6/XoOzmhYehJNkAOPHTjdYNUuSsWvI02blWCTJj2nWODpoibGA341dbSyHFvwYsvQawYyabcC/So8unaKo2fXBLxVgfhuF36hkUELJ3EJhCr2ehgP/95M1ICLitL1vlTNANmzZZdsDznDzmiz+17qgcaZ0NajNo5+B+ZFPD+wA5FvzdwklyLJZKGu7YqUqdQLEJagLtLgASKISynIA4motQFxVhhIQSbCDjyzlC4kH/CaGCs4qgMl6c2RHc6zfWkDu1lPwQQOEJoCnNcWyGBjlenWdcUKbp4Dc6qNoWIRrGBYmtQREAc9tQ7BAcJcVwMMvHemRbgeQppWLcHpDg5NA7DsKJgGZfwUFVEcyyqwrf1Pg98wwob7/+aql+UNgHiqgFcQgw13PUsBgwTuyeStMz0P8FMg1sgCswdGCa0J8r8LcogCqjpTHWJA4NQKkzsBDXl/JGnwZosw2oZwWBHVJLAgWQ4B7rnPVB1C5KnwjeDMoAUYWAfKimFsoGQCRBZD/VICIxAVI1dGdjpwXyKAgtuFLCCa2Z0fuIz0QnykgbtVfbg2tgnREXZzqLEwdAEUED16ICKJcRMFk/IdekwCUYfPypHa6+6sKR/fxn62GdRV0vH+pXQjXsDRQPJlsMfX21gAyBfJ65jNA7l/yuWtwJwrArAD26xyyLBRJrwAxs7BHxOCtGoLYATCzAN6KGMSOmYVJDjAv5BvXdkmExgCSp4C/32KRTAGfKgu8Dli8g+UyvGVA7JCjTkVnftPft5LR3oLcwhfi6yYyVN1GEbRA3mpwfrexwD2W7+GXNfgA5la/EVtxR99s262cQmw4f3XT5rTejQxPNBG3C3BV+1HDUN/FBhC7OnlxmofXEpN8ZkFu1WlIY1QAy7dX37xreAsnqGfPUkDNkiR53DzyHqENi0cpGhZJkoxTDPA+S4D/AH4SYtcAXR2zAAAAAElFTkSuQmCC' },
+  capacit: { navn:'Capacit', img:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8BAMAAADI0sRBAAAAGFBMVEVgYGCioqIuLi7Q0ND+/v4CAgLo6OgXFxfFyD/YAAAACHRSTlP///////////OBUtQAAAKdSURBVHja1ZVBTxNBFMd/u9tGJBELpopAZUWJRFNcBQ+KKCielGRD/ADELyDxq/g1lKyiiQcJECQxEXSw5YIBB4SEg5AF60Ho7nhoobNt4WjiXvZlfvNe3rz35j/GAEd9Jv8JVptzO4fjn2sXB1rGbW3FaivZszfOfPr4sClZ61fDLam9qSvn19+fnWmoElzN7H24BtZdr1tUwVnnjQMQ3hG3K4OrjnxTwTI68+/scu8c0/vmmnhUEXwr7+ybYW9clOG8M1Y64QpPyvDvYLiEDW+xDAslATU7/gWgN+5HsHIzQMvqg8f3lgCFiOAAH4Kkk3ppd9tgiaeRc7fn6iGTmG2uX2jYAFZO7OreoyEEfcF9yaklG2gzIsF9CwyyEqiXwHHL17A5Mg8ZtmDzqwFgIDUcSAl+4EDuVnFZ9w5JYNohKOeYDWDZtoYVELhAQOgBhN5QpGo2SOCSSQIAuaRjs7CD0SbSlZNq7jlYngn+c08BkAg1bAOhtHzlJhJxv8JbAiQQQeAOITQcK/ziQJrB7VDmkzZApKEhAhSxaQurmJupZx4C1iTuubk51EE6+w1VtaIRkouNO20XsDZqwFg8qZfFB6weIHiNAOUua6kVN63WTdF+ExtCqadmiGcAGaOrq84gDapY26Kf/AbgZwBLKDBNV8cJBShXAsi4z68/+jiQPmZDUNyKQERnTYUeLBTO6rcNqpGF4n0piKZ51fhMK4YEWi1Rm5xwdMx8T07rxHZqJ3rH0pE+ClV2BRWaoAXuWBm2vMslnDWHy9WhJz554Dy8K8txrCQoWTldKVzN8e9FHekryUwJx7zrEwCp9eBHNdFMLfa/3a5Z2HRedZRURntqgjUHMF/0UxWj5hpYPt3JIRjM8MjHIvyXL9Ff0i7o12V6Gy4AAAAASUVORK5CYII=' }
+};
+
+/* ---------- små hjælpere ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lsGet(k, def){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; }catch(e){ return def; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),2200); }
+function logo(firma){
+  const f = FIRMAER[firma]; if(!f) return '';
+  return `<span class="logo ${firma}" title="${f.navn}"><img src="${f.img}" alt="${f.navn}"></span>`;
+}
+async function kopier(txt, besked){
+  try{ await navigator.clipboard.writeText(txt); toast(besked || 'Kopieret'); }
+  catch(e){ prompt('Kopiér linket:', txt); }
+}
+function baseUrl(){ return location.origin + location.pathname; }
+
+/* ---------- turneringsmotor ---------- */
+// Standard seedings-rækkefølge, fx 8 → [1,8,4,5,2,7,3,6]. Sikrer at frirunder spredes og aldrig mødes.
+function seedRaekkefoelge(P){
+  let o=[1];
+  while(o.length<P){ const n=o.length*2; o=o.flatMap(s=>[s, n+1-s]); }
+  return o;
+}
+function bland(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function lavLodtraekning(antal){
+  let P=1; while(P<antal) P*=2;
+  const blandet = bland([...Array(antal).keys()]);
+  return seedRaekkefoelge(P).map(s => s<=antal ? blandet[s-1] : null); // null = frirunde
+}
+// Bygger hele bracketen ud fra lodtrækning + resultater.
+// Slot-værdier: tal = spiller-index, null = frirunde, undefined = ikke afgjort endnu
+function byg(d){
+  const P=d.seeds.length, R=Math.log2(P), runder=[];
+  let slots=d.seeds.slice();
+  for(let r=0;r<R;r++){
+    const kampe=[];
+    for(let m=0;m<slots.length/2;m++){
+      const a=slots[2*m], b=slots[2*m+1], key=r+'-'+m;
+      let w, bye=false;
+      if(a===null && b!==null && b!==undefined){ w=b; bye=true; }
+      else if(b===null && a!==null && a!==undefined){ w=a; bye=true; }
+      else if(a!=null && b!=null){ const res=d.resultater[key]; if(res===a||res===b) w=res; }
+      kampe.push({key,r,m,a,b,w,bye});
+    }
+    runder.push(kampe);
+    slots=kampe.map(k=>k.w);
+  }
+  let bronze=null;
+  if(d.bronze && R>=2 && d.spillere.length>=4){
+    const semi=runder[R-2];
+    const taber=k=> (k.w===undefined || k.bye) ? undefined : (k.w===k.a ? k.b : k.a);
+    const a=taber(semi[0]), b=taber(semi[1]);
+    let w; const res=d.resultater.bronze;
+    if(a!=null && b!=null && (res===a||res===b)) w=res;
+    bronze={key:'bronze',a,b,w,bye:false};
+  }
+  const finale=runder[R-1][0];
+  return {runder,bronze,finale,R};
+}
+function spilbar(k){ return k && !k.bye && k.a!=null && k.b!=null && k.w===undefined; }
+// Fjerner resultater der ikke længere passer (fx hvis et tidligere resultat er ændret)
+function rensResultater(d){
+  const b=byg(d), ny={};
+  b.runder.flat().forEach(k=>{ if(!k.bye && k.w!==undefined) ny[k.key]=k.w; });
+  if(b.bronze && b.bronze.w!==undefined) ny.bronze=b.bronze.w;
+  d.resultater=ny;
+  return d;
+}
+// Kampe længere fremme, som afhænger af kampen `key` (dens vej mod finalen + bronze hvis den går gennem semifinalen)
+function nedstroems(key, R){
+  if(key==='bronze') return [];
+  let [r,m]=key.split('-').map(Number); const ud=[];
+  for(r=r+1;r<R;r++){ m=Math.floor(m/2); ud.push(r+'-'+m); if(r===R-2) ud.push('bronze'); }
+  if(+key.split('-')[0]===R-2) ud.push('bronze');
+  return ud;
+}
+function saetResultat(d, key, idx){
+  const R=Math.log2(d.seeds.length);
+  nedstroems(key,R).forEach(k=>delete d.resultater[k]);
+  if(idx===undefined) delete d.resultater[key]; else d.resultater[key]=idx;
+  return rensResultater(d);
+}
+function rundeNavn(r,R){
+  const fraSlut=R-1-r;
+  return ['Finale','Semifinale','Kvartfinale','1/8-finale','1/16-finale','1/32-finale'][fraSlut] || ('Runde '+(r+1));
+}
+
+/* ---------- forsiden ---------- */
+let kladde = lsGet('bp_kladde', {navn:'Beerpong-turnering', firma:'helle', spillere:[], bronze:true});
+function gemKladde(){ lsSet('bp_kladde', kladde); }
+
+function visForside(){
+  document.title='Beerpong-turnering';
+  const mine = lsGet('bp_admin', {});
+  const mineListe = Object.entries(mine).sort((a,b)=> (b[1].dato||'').localeCompare(a[1].dato||''));
+  const n = kladde.spillere.length;
+  let P=1; while(P<n) P*=2;
+  const fri = n>=2 ? P-n : 0;
+  const runder = n>=2 ? Math.log2(P) : 0;
+  const nH = kladde.spillere.filter(s=>s.firma==='helle').length, nC = n-nH;
+
+  $('#app').innerHTML = `
+    <header class="top"><span class="cups">🍺</span><div><h1>Beerpong-turnering</h1><div class="sub">Vind eller forsvind · Helle vs. Capacit</div></div></header>
+
+    <div class="card">
+      <h2>Ny turnering</h2>
+      <input class="txt" id="tNavn" maxlength="80" placeholder="Turneringens navn" value="${esc(kladde.navn)}">
+      <div style="height:12px"></div>
+      <div class="seg" id="firmaSeg">
+        ${Object.entries(FIRMAER).map(([k,f])=>`<button data-f="${k}" class="${kladde.firma===k?'on':''}">${logo(k)}</button>`).join('')}
+      </div>
+      <div style="height:8px"></div>
+      <form class="row" id="addForm" autocomplete="off">
+        <input class="txt grow" id="pNavn" placeholder="Deltagerens navn" enterkeyhint="done">
+        <button class="btn" type="submit">Tilføj</button>
+      </form>
+      <p class="hint">Vælg firma, skriv navnet og tryk Tilføj. Tryk på et logo i listen for at skifte firma. Du kan også indsætte mange navne på én gang (et pr. linje eller adskilt med komma).</p>
+      <ul class="plist">
+        ${kladde.spillere.map((s,i)=>`<li>${logo(s.firma).replace('<span ','<span data-skift="'+i+'" ')}<span class="nm">${esc(s.navn)}</span><button class="x" data-del="${i}" aria-label="Fjern">×</button></li>`).join('')}
+      </ul>
+      <div class="stat">
+        <span><b>${n}</b> deltagere</span>
+        ${n?`<span>${logo('helle')} <b>${nH}</b></span><span>${logo('capacit')} <b>${nC}</b></span>`:''}
+        ${n>=2?`<span><b>${runder}</b> runder</span><span><b>${fri}</b> frirunde${fri===1?'':'r'}</span>`:''}
+      </div>
+      <label class="chk"><input type="checkbox" id="bronze" ${kladde.bronze?'checked':''}> Bronzekamp om 3.-pladsen</label>
+      <div class="row">
+        <button class="btn grow" id="start" ${n<2?'disabled':''}>🎲 Træk lodtrækning og start</button>
+        ${n?'<button class="btn ghost" id="ryd">Ryd</button>':''}
+      </div>
+    </div>
+
+    ${mineListe.length?`<div class="card"><h2>Dine turneringer</h2><ul class="mylist">
+      ${mineListe.map(([kode,v])=>`<li><a href="?t=${kode}">${esc(v.navn||kode)}</a><small>${kode}${v.dato?' · '+new Date(v.dato).toLocaleDateString('da-DK'):''}</small></li>`).join('')}
+    </ul></div>`:''}
+
+    <div class="card">
+      <h2>Følg en turnering</h2>
+      <form class="row" id="follow"><input class="txt grow" id="fKode" maxlength="6" placeholder="Kode, fx AB12CD" style="text-transform:uppercase"><button class="btn ghost" type="submit">Åbn</button></form>
+    </div>`;
+
+  $('#tNavn').oninput = e=>{ kladde.navn=e.target.value; gemKladde(); };
+  $('#firmaSeg').onclick = e=>{ const b=e.target.closest('button'); if(!b) return; kladde.firma=b.dataset.f; gemKladde(); visForside(); $('#pNavn').focus(); };
+  $('#addForm').onsubmit = e=>{
+    e.preventDefault();
+    const navne = $('#pNavn').value.split(/[\n,;]+/).map(s=>s.trim()).filter(Boolean);
+    if(!navne.length) return;
+    navne.forEach(nv=>kladde.spillere.push({navn:nv.slice(0,40), firma:kladde.firma}));
+    gemKladde(); visForside(); $('#pNavn').focus();
+  };
+  $('#pNavn').addEventListener('paste', e=>{
+    const t=(e.clipboardData||window.clipboardData).getData('text');
+    if(/[\n,;]/.test(t)){ e.preventDefault(); $('#pNavn').value=t; $('#addForm').requestSubmit(); }
+  });
+  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ kladde.spillere.splice(+b.dataset.del,1); gemKladde(); visForside(); });
+  document.querySelectorAll('[data-skift]').forEach(b=>b.onclick=()=>{ const s=kladde.spillere[+b.dataset.skift]; s.firma = s.firma==='helle'?'capacit':'helle'; gemKladde(); visForside(); });
+  $('#bronze').onchange = e=>{ kladde.bronze=e.target.checked; gemKladde(); };
+  if($('#ryd')) $('#ryd').onclick=()=>{ if(confirm('Fjern alle deltagere fra listen?')){ kladde.spillere=[]; gemKladde(); visForside(); } };
+  $('#follow').onsubmit = e=>{ e.preventDefault(); const k=$('#fKode').value.trim().toUpperCase(); if(k) location.href='?t='+encodeURIComponent(k); };
+  $('#start').onclick = startTurnering;
+}
+
+async function startTurnering(){
+  const n=kladde.spillere.length; if(n<2) return;
+  const navne = kladde.spillere.map(s=>s.navn.toLowerCase());
+  const dubletter = navne.filter((x,i)=>navne.indexOf(x)!==i);
+  if(dubletter.length && !confirm('Nogle navne står der flere gange ('+[...new Set(dubletter)].join(', ')+'). Fortsæt alligevel?')) return;
+  const btn=$('#start'); btn.disabled=true; btn.textContent='Trækker lod …';
+  const data = { v:1, spillere:kladde.spillere.map(s=>({navn:s.navn, firma:s.firma})), seeds:lavLodtraekning(n), resultater:{}, bronze:!!kladde.bronze, oprettet:new Date().toISOString() };
+  const navn = (kladde.navn||'').trim() || 'Beerpong-turnering';
+  const { data:res, error } = await sb.rpc('bp_opret', { p_navn:navn, p_data:data });
+  if(error){ btn.disabled=false; btn.textContent='🎲 Træk lodtrækning og start'; toast('Kunne ikke oprette: '+error.message); return; }
+  const mine=lsGet('bp_admin',{}); mine[res.kode]={noegle:res.noegle, navn, dato:new Date().toISOString()}; lsSet('bp_admin',mine);
+  kladde.spillere=[]; gemKladde();
+  location.href='?t='+res.kode;
+}
+
+/* ---------- turneringssiden ---------- */
+let T = { kode:null, navn:'', data:null, noegle:null, admin:false, live:false, gemmer:false, kanal:null };
+
+async function aabnTurnering(kode, urlNoegle){
+  T.kode = kode.toUpperCase();
+  const mine = lsGet('bp_admin', {});
+  let noegle = urlNoegle || (mine[T.kode] && mine[T.kode].noegle) || null;
+  if(urlNoegle){ history.replaceState(null,'','?t='+T.kode); } // skjul nøglen i adresselinjen
+  const ok = await hent();
+  if(!ok) return;
+  if(noegle){
+    const { data:gyldig } = await sb.rpc('bp_tjek', { p_kode:T.kode, p_noegle:noegle });
+    if(gyldig){
+      T.noegle=noegle; T.admin=true;
+      mine[T.kode] = { noegle, navn:T.navn, dato:(mine[T.kode]&&mine[T.kode].dato)||new Date().toISOString() };
+      lsSet('bp_admin', mine);
+    }
+  }
+  render();
+  abonner();
+  setInterval(()=>{ if(!document.hidden && !T.gemmer) hent().then(ok=>ok&&render()); }, 20000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) hent().then(ok=>ok&&render()); });
+}
+
+async function hent(){
+  const { data, error } = await sb.from('bp_turneringer').select('navn,data,opdateret').eq('kode', T.kode).maybeSingle();
+  if(error){ toast('Kunne ikke hente: '+error.message); return false; }
+  if(!data){
+    $('#app').innerHTML = `<div class="center"><p>Turneringen <b>${esc(T.kode)}</b> findes ikke (længere).</p><p><a href="./">Til forsiden</a></p></div>`;
+    return false;
+  }
+  T.navn=data.navn; T.data=data.data;
+  return true;
+}
+
+function abonner(){
+  if(T.kanal) return;
+  T.kanal = sb.channel('bp-'+T.kode)
+    .on('postgres_changes', { event:'*', schema:'public', table:'bp_turneringer', filter:'kode=eq.'+T.kode }, p=>{
+      if(p.eventType==='DELETE'){ hent(); return; }
+      if(p.new && p.new.data && !T.gemmer){ T.data=p.new.data; T.navn=p.new.navn; render(); }
+    })
+    .subscribe(status=>{ T.live = status==='SUBSCRIBED'; const d=$('#liveDot'); if(d) d.classList.toggle('on',T.live); });
+}
+
+async function gem(){
+  rensResultater(T.data);
+  render();
+  T.gemmer=true;
+  const { error } = await sb.rpc('bp_gem', { p_kode:T.kode, p_noegle:T.noegle, p_data:T.data, p_navn:null });
+  T.gemmer=false;
+  if(error){ toast('Ikke gemt: '+error.message); await hent(); render(); }
+}
+
+function vaelgVinder(key, idx){
+  if(!T.admin) return;
+  const d=T.data, b=byg(d);
+  const kamp = key==='bronze' ? b.bronze : b.runder.flat().find(k=>k.key===key);
+  if(!kamp || kamp.bye || kamp.a==null || kamp.b==null) return;
+  const fortryd = kamp.w===idx;
+  if(kamp.w!==undefined){
+    // Ændring af en afgjort kamp: advar hvis senere kampe bliver nulstillet
+    const tabt = nedstroems(key,b.R).filter(k=>d.resultater[k]!==undefined).length;
+    const spm = fortryd ? 'Fortryd at '+d.spillere[idx].navn+' vandt denne kamp?' : 'Skift vinder til '+d.spillere[idx].navn+'?';
+    if(!confirm(spm+(tabt>0?'\n\n'+tabt+' senere resultat'+(tabt===1?'':'er')+' bliver nulstillet.':''))) return;
+  }
+  saetResultat(d, key, fortryd ? undefined : idx);
+  gem();
+}
+
+function slot(kamp, side){
+  const d=T.data, v = side==='a'?kamp.a:kamp.b;
+  if(v===null) return `<div class="s byeslot"><span class="n">Frirunde</span></div>`;
+  if(v===undefined) return `<div class="s tbd"><span class="n">Afventer</span></div>`;
+  const s=d.spillere[v];
+  const cls = kamp.w===undefined ? '' : (kamp.w===v ? 'win' : 'lose');
+  const kanKlikkes = T.admin && !kamp.bye && kamp.a!=null && kamp.b!=null;
+  const tag = kanKlikkes ? 'button' : 'div';
+  const attr = kanKlikkes ? ` data-k="${kamp.key}" data-i="${v}"` : '';
+  return `<${tag} class="s ${cls}"${attr}>${logo(s.firma)}<span class="n">${esc(s.navn)}</span></${tag}>`;
+}
+function kampHtml(k){
+  return `<div class="m ${k.bye?'bye':''} ${spilbar(k)?'playable':''}">${slot(k,'a')}${slot(k,'b')}</div>`;
+}
+
+function render(){
+  if(!T.data) return;
+  const d=T.data, b=byg(d), S=d.spillere;
+  document.title = T.navn+' · Beerpong';
+  const p = i => i==null ? '' : `${logo(S[i].firma)} ${esc(S[i].navn)}`;
+
+  // Næste kampe (rækkefølge: tidligste runde først, bronze før finale)
+  const naeste=[];
+  b.runder.forEach((runde,r)=>runde.forEach(k=>{ if(spilbar(k)) naeste.push({k, lbl:rundeNavn(r,b.R)}); }));
+  if(spilbar(b.bronze)){ const fi=naeste.findIndex(x=>x.k===b.finale); const item={k:b.bronze,lbl:'Bronzekamp'}; fi>=0?naeste.splice(fi,0,item):naeste.push(item); }
+
+  const mester = b.finale.w;
+  const toer = mester===undefined ? undefined : (mester===b.finale.a?b.finale.b:b.finale.a);
+  const treer = b.bronze ? b.bronze.w : undefined;
+
+  // Firmakamp: antal vundne kampe (frirunder tæller ikke)
+  const sejre={helle:0,capacit:0};
+  [...b.runder.flat(), ...(b.bronze?[b.bronze]:[])].forEach(k=>{ if(!k.bye && k.w!==undefined && S[k.w]) sejre[S[k.w].firma]=(sejre[S[k.w].firma]||0)+1; });
+
+  const adminLink = baseUrl()+'?t='+T.kode+'&k='+T.noegle;
+  const seerLink = baseUrl()+'?t='+T.kode;
+  const ingenResultater = Object.keys(d.resultater).length===0;
+
+  $('#app').innerHTML = `
+    <header class="top">
+      <a href="./" class="cups" style="text-decoration:none">🍺</a>
+      <div class="grow">
+        <h1>${esc(T.navn)}</h1>
+        <div class="sub"><span class="live"><span class="dot ${T.live?'on':''}" id="liveDot"></span>Live · kode ${T.kode}</span> ${T.admin?'<span class="admin-tag">ADMIN</span>':''}</div>
+      </div>
+    </header>
+
+    ${mester!==undefined?`<div class="card champ">
+      <div class="trophy">🏆</div>
+      <div class="who">${p(mester)}</div>
+      <div class="podium">${toer!=null?`<span>🥈 ${p(toer)}</span>`:''}${treer!==undefined?`<span>🥉 ${p(treer)}</span>`:''}</div>
+    </div>`:''}
+
+    <div class="card"><div class="firm">${logo('helle')} <span class="score">${sejre.helle} – ${sejre.capacit}</span> ${logo('capacit')}</div>
+      <p class="hint" style="text-align:center;margin-top:4px">Firmakampen: vundne kampe pr. firma</p></div>
+
+    ${naeste.length?`<div class="card"><h2>${T.admin?'Næste kampe – tryk på vinderen':'Næste kampe'}</h2><div class="next">
+      ${naeste.map(({k,lbl})=>`<div class="nm-match"><div class="lbl">${lbl}</div><div class="vs">
+        ${[k.a,k.b].map((v,j)=>`${j?'<span class="mid">VS</span>':''}<${T.admin?'button':'div'} class="pick ${T.admin?'':'static'}" ${T.admin?`data-k="${k.key}" data-i="${v}"`:''}>${logo(S[v].firma)}<span>${esc(S[v].navn)}</span></${T.admin?'button':'div'}>`).join('')}
+      </div></div>`).join('')}
+    </div></div>`:(mester===undefined?'':'')}
+
+    <div class="card">
+      <h2>Turneringsplan</h2>
+      <div class="bracket-scroll"><div class="bracket">
+        ${b.runder.map((runde,r)=>`<div class="col"><h3>${rundeNavn(r,b.R)}</h3><div class="ms">${runde.map(kampHtml).join('')}</div></div>`).join('')}
+        ${b.bronze?`<div class="col bronze-col"><h3>Bronzekamp</h3><div class="ms">${kampHtml(b.bronze)}</div></div>`:''}
+      </div></div>
+      ${T.admin?'<p class="hint">Du kan også trykke direkte på et navn i planen for at sætte eller rette en vinder.</p>':''}
+    </div>
+
+    <div class="card">
+      <h2>Del med deltagerne</h2>
+      <div class="share">
+        <div class="qr" id="qr"></div>
+        <div class="btns">
+          <div>Kode: <span class="code">${T.kode}</span></div>
+          <button class="btn" id="cpSeer">Kopiér link til at følge med</button>
+          ${T.admin?`<button class="btn ghost" id="cpAdmin">Kopiér admin-link (hemmeligt)</button>
+            <p class="hint" style="margin:0">Admin-linket giver ret til at indtaste resultater. Brug det kun selv, fx hvis du skifter telefon.</p>`:''}
+          <button class="btn ghost" id="tv">${document.body.classList.contains('tv')?'Normal visning':'Storskærm'}</button>
+        </div>
+      </div>
+    </div>
+
+    ${T.admin?`<div class="card"><h2>Administration</h2><div class="row" style="flex-wrap:wrap">
+      ${ingenResultater?'<button class="btn ghost" id="reshuffle">🎲 Træk lod igen</button>':''}
+      <button class="btn danger" id="slet">Slet turnering</button>
+    </div></div>`:''}
+  `;
+
+  // QR-kode til seerlinket
+  try{ const q=qrcode(0,'M'); q.addData(seerLink); q.make(); $('#qr').innerHTML=q.createImgTag(4,0); }catch(e){ $('#qr').style.display='none'; }
+
+  document.querySelectorAll('[data-k]').forEach(el=>el.onclick=()=>vaelgVinder(el.dataset.k, +el.dataset.i));
+  $('#cpSeer').onclick=()=>kopier(seerLink,'Link kopieret');
+  if($('#cpAdmin')) $('#cpAdmin').onclick=()=>kopier(adminLink,'Admin-link kopieret');
+  $('#tv').onclick=()=>{ document.body.classList.toggle('tv'); render(); };
+  if($('#reshuffle')) $('#reshuffle').onclick=()=>{ if(confirm('Træk lod igen? Hele planen blandes på ny.')){ T.data.seeds=lavLodtraekning(S.length); T.data.resultater={}; gem(); } };
+  if($('#slet')) $('#slet').onclick=async()=>{
+    if(!confirm('Slet turneringen "'+T.navn+'"? Det kan ikke fortrydes.')) return;
+    const { error } = await sb.rpc('bp_slet',{p_kode:T.kode,p_noegle:T.noegle});
+    if(error){ toast('Kunne ikke slette: '+error.message); return; }
+    const mine=lsGet('bp_admin',{}); delete mine[T.kode]; lsSet('bp_admin',mine);
+    location.href='./';
+  };
+}
+
+/* ---------- start ---------- */
+const q = new URLSearchParams(location.search);
+if(q.get('t')) aabnTurnering(q.get('t'), q.get('k'));
+else visForside();
+</script>
+</body>
+</html>
